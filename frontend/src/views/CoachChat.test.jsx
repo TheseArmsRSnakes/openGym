@@ -296,11 +296,12 @@ describe('the Coach chat', () => {
     expect(mocks.S.coach.chat.filter(m => m.kind === 'debrief')).toHaveLength(1)
   })
 
-  it('sends the answer again for a card decided here that the server still lists, and frees the quick actions', async () => {
+  it('hides a saved decision from a stale status and frees the quick actions', async () => {
     const S = state()
     S.coach.log.push({ id: 'l1', kind: 'review', proposalId: 'r9', at: 1, dismissed: true, decisions: [] })
     await mount({ id: 'r9', kind: 'review', changes: [] }, null, { S })
-    expect(resolvePending).toHaveBeenCalledWith({ id: 'r9', dismissed: true })
+    // The status hook retries saved decisions. Rendering the chat does not send a second request.
+    expect(resolvePending).not.toHaveBeenCalled()
     expect(byText(/Dismiss all/)).toBeFalsy()
     expect(byText(/Review my training/)).toBeTruthy()
   })

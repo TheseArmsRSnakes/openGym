@@ -226,16 +226,17 @@ test('an answer the model was paid for counts as the review, even when it was un
     assert.equal(jobs.status(uid).job, null, 'the model read those workouts; sending them again pays twice for the same data');
     assert.equal(jobs.capState(uid).used, 1);
 
-    // A call that never reached the model read nothing, so the same workouts are asked about again.
+    // A new workout can start a review after the preceding outcome. Use a completed workout
+    // here so it cannot still look newer than a fast provider response.
     process.env.FIXTURE_MODE = 'crash';
-    S.workouts.push(newWorkout('w2'));
+    while (Date.now() <= lastOutcome(uid).at) await new Promise(r => setTimeout(r, 1));
+    S.workouts.push({ ...newWorkout('w2'), end: Date.now() });
     writeState(DIR, uid, S);
     tick();
     await settle(uid);
     assert.equal(lastOutcome(uid).errorClass, 'provider');
     tick();
-    assert.equal(jobs.status(uid).job, null, 'a failed provider waits for the retry delay instead of spending another run next minute');
-    await settle(uid);
+    assert.equal(jobs.status(uid).job, null, 'a permanent provider failure settles the review');
   } finally {
     delete process.env.FIXTURE_MODE;
   }
