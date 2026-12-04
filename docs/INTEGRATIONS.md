@@ -100,19 +100,29 @@ Headers: `Content-Type: application/json`, `User-Agent: openGym-Webhook/1`,
 
 **`workout.started`**
 
-Sent from the signed-in workout screen’s live heartbeat, once per start timestamp:
-
 ```json
-{"workout":{"id":"1795395600000","name":"Push","startedAt":"2026-11-23T00:00:00.000Z"}}
+{
+  "workout": {
+    "id": "w_1729967000000",
+    "name": "Push",
+    "date": "2026-10-26",
+    "startedAt": "2026-10-26T17:30:00.000Z",
+    "routine": { "id": "r_push", "name": "Push" },
+    "unit": "kg",
+    "exercises": [{ "id": "0025", "name": "barbell bench press" }]
+  }
+}
 ```
 
-No running-workout document or exercise data is saved or sent. Guest, tour and past-workout
-editing screens do not send activity. Starts older than two minutes, missing timestamps and
-implausibly future timestamps are ignored, so opening an old/offline workout does not switch
-home lighting. Repeated heartbeats, reloads and API restarts use the same durable outbox key.
-This is opt-in per connection and respects the Integrations module switch. A corresponding
-`workout.finished` carries the same `startedAt` for restoring a snapshot. Lighting receivers
-should ignore test events, reject stale starts and deduplicate retries.
+Sent once per workout, when the device running it syncs after you start (that is the same push
+that saves your sets, so it needs the server; the phone on its own sends nothing). `exercises` is
+what the workout has planned, by name, no sets yet; `routine` is null for a freestyle workout. A
+workout started more than six hours before it first reached the server, an old workout opened to
+edit and one typed in after the fact are not sent. The same `id` comes back in `workout.finished`.
+
+This deployment also accepts a fresh signed-in activity heartbeat as a fallback. When it
+reaches the server first, the payload contains the name and timestamp, with the timestamp as
+the ID. Both sources share the delivery key for that start.
 
 **`workout.finished`**
 

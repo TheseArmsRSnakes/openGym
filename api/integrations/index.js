@@ -152,9 +152,11 @@ export function createIntegrations({ dataDir, secret, env = process.env, now = D
     for (const ev of evs) {
       for (const c of conns) {
         if (!c.events.includes(ev.type) || ev.at < c.createdAt) continue;
+        // Sync and legacy activity can report the same start. Keep the original outbox key.
+        const entity = ev.type === 'workout.started' ? ev.data.start : ev.entity;
         const eid = newId('evt');
         const r = outbox.enqueue({
-          id: eid, key: `${c.provider}:${uid}:${c.id}:${ev.type}:${ev.entity}`, uid, conn: c.id, provider: c.provider, ev: ev.type,
+          id: eid, key: `${c.provider}:${uid}:${c.id}:${ev.type}:${entity}`, uid, conn: c.id, provider: c.provider, ev: ev.type,
           payload: envelope({ id: eid, type: ev.type, data: eventData(ev, doc), at: ev.at }),
         });
         if (r === 'queued') n++;
@@ -276,8 +278,8 @@ export function createIntegrations({ dataDir, secret, env = process.env, now = D
     },
 
     /** After a stored PUT /api/data: queue what the profile's connections asked to hear about. */
-    onStateWrite(uid, prev, next) {
-      return queueEvents(uid, detectEvents(prev, next, { now: now() }), next);
+    onStateWrite(uid, prev, next, { active: running = null } = {}) {
+      return queueEvents(uid, detectEvents(prev, next, { now: now(), active: running }), next);
     },
 
     /** Existing signed-in live-workout heartbeat; no in-progress profile is persisted. */

@@ -1,7 +1,7 @@
 # Brent’s self-hosted OpenGym
 
 The deployment source is `TheseArmsRSnakes/openGym`, branch `brent/workout-start-lighting`.
-The initial capture preserves the Apps VM source as observed on 2026-11-08. The deployment branch now merges official release `v1.4.5`.
+The initial capture preserves the Apps VM source as observed on 2026-11-08. The deployment branch now merges official release `v1.4.6`.
 
 ## Source ownership
 
@@ -45,11 +45,16 @@ Container Node builds are pinned to 26.13.1. The API uses upstream’s default t
 
 ## Workout lighting events
 
-The deployed workout-lighting branch adds `workout.started` to the existing integration hub.
-The native signed-in `/api/activity` heartbeat supplies the name and start timestamp; no active
-workout document is synchronized. Fresh starts are opt-in, expire after two minutes and use the
-existing durable outbox key for deduplication. `workout.finished` remains upstream’s saved-workout
-event; both payloads include the same `startedAt` so Home Assistant can match its snapshot.
+OpenGym v1.4.6 supplies the opt-in `workout.started` event from profile sync and keeps the
+running workout off disk. This fork also keeps the existing signed-in activity heartbeat for
+fresh starts from clients that send it first. Both paths share the same outbox key based on the start
+timestamp and include `startedAt`, which Home Assistant uses to match the start and finish.
+Heartbeat starts older than two minutes are ignored.
+
+Upstream v1.4.6 guards Coach decisions by proposal ID and retries lost acknowledgements in the
+chat. The fork accepts both request field names and retains status polling and reconciliation
+against synced decisions, including when the original client is closed. Saved Coach prose
+continues to resolve exercise names.
 
 Home Assistant configuration, secrets, scene selection and rollback instructions belong to
 homelab-recovery’s `home-assistant/opengym-workout-lighting.yaml` and Apps VM inventory.

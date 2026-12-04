@@ -148,8 +148,7 @@ function instanceUsedToday() {
 /** What the client polls. Expiry is enforced lazily here rather than on a timer. */
 export function status(uid) {
   let rec = readUser(uid);
-  // The client may have synced its saved decision and then lost the acknowledgement.
-  // Cadence also reads status, so this recovers even when that client has closed.
+  // A synced decision can survive a lost acknowledgement, including after the client closes.
   const coach = rec.pending ? readState(uid)?.coach : null;
   for (let n = 0; rec.pending && n < 3; n++) {
     const decision = resolutionFor(rec.pending, coach);
@@ -463,9 +462,10 @@ async function execute(job) {
 /* ---------- decisions ---------- */
 
 /** The client has applied (or discarded) the pending proposal. Record it and clear. */
-export function resolvePending(uid, { proposalId, accepted = [], rejected = [], dismissed = false } = {}) {
+export function resolvePending(uid, { proposalId = null, id = proposalId, accepted = [], rejected = [], dismissed = false } = {}) {
   const rec = readUser(uid);
-  if (!rec.pending || (proposalId && rec.pending.id !== proposalId)) return { ok: true };
+  // A decision names the proposal it is about: a late or resent one must not settle the next.
+  if (!rec.pending || (id && rec.pending.id !== id)) return { ok: true };
   const history = [...(rec.history || []), {
     id: rec.pending.id, kind: rec.pending.kind,
     outcome: dismissed ? 'dismissed' : 'applied',
